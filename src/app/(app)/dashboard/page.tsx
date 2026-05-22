@@ -26,8 +26,9 @@ export default async function DashboardPage() {
     .select("role, notes(id, title, content, updated_at, owner_id)")
     .eq("user_id", user.id)
 
-  const sharedNotes: SharedNote[] = ((sharedCollabsRaw ?? []) as unknown as Array<{ role: "viewer" | "editor"; notes: Note | null }>)
-    .flatMap((c) => c.notes ? [{ ...c.notes, role: c.role }] : [])
+  const sharedNotes: SharedNote[] = (
+    (sharedCollabsRaw ?? []) as unknown as Array<{ role: "viewer" | "editor"; notes: Note | null }>
+  ).flatMap((c) => c.notes ? [{ ...c.notes, role: c.role }] : [])
 
   const hasNotes = ownNotes.length > 0 || sharedNotes.length > 0
 
@@ -35,8 +36,13 @@ export default async function DashboardPage() {
     <div className="max-w-5xl mx-auto space-y-8">
       {/* Header */}
       <div className="flex items-center justify-between">
-        <h2 className="text-2xl font-semibold tracking-tight">Notlarım</h2>
-        <Button asChild>
+        <div>
+          <h2 className="text-2xl font-bold">Notlarım</h2>
+          <p className="text-muted-foreground text-sm mt-0.5">
+            {ownNotes.length + sharedNotes.length} not
+          </p>
+        </div>
+        <Button asChild className="bg-violet-600 hover:bg-violet-700 shadow-sm">
           <Link href="/notes/new">
             <Plus className="h-4 w-4" />
             Yeni Not
@@ -45,14 +51,18 @@ export default async function DashboardPage() {
       </div>
 
       {!hasNotes && (
-        <div className="flex flex-col items-center justify-center py-24 text-center">
-          <StickyNote className="h-12 w-12 text-muted-foreground mb-4" />
-          <h3 className="text-lg font-medium">Henüz not yok</h3>
-          <p className="text-muted-foreground mt-1 mb-6">İlk notunuzu oluşturun veya bir daveti bekleyin.</p>
-          <Button asChild>
+        <div className="flex flex-col items-center justify-center py-32 text-center">
+          <div className="h-16 w-16 rounded-2xl bg-violet-100 flex items-center justify-center mb-5">
+            <StickyNote className="h-8 w-8 text-violet-500" />
+          </div>
+          <h3 className="text-lg font-semibold">Henüz bir not yok</h3>
+          <p className="text-muted-foreground text-sm mt-1 mb-6 max-w-xs">
+            İlk notunu oluştur veya birinin seni bir nota davet etmesini bekle.
+          </p>
+          <Button asChild className="bg-violet-600 hover:bg-violet-700">
             <Link href="/notes/new">
               <Plus className="h-4 w-4" />
-              Not Oluştur
+              İlk Notu Oluştur
             </Link>
           </Button>
         </div>
@@ -60,17 +70,12 @@ export default async function DashboardPage() {
 
       {ownNotes.length > 0 && (
         <section>
-          <h3 className="text-sm font-medium text-muted-foreground mb-3 uppercase tracking-wider">Benim notlarım</h3>
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-4">
+            Benim notlarım
+          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {ownNotes.map((note) => (
-              <NoteCard
-                key={note.id}
-                id={note.id}
-                title={note.title}
-                content={note.content}
-                updated_at={note.updated_at}
-                isOwner={true}
-              />
+              <NoteCard key={note.id} {...note} isOwner={true} />
             ))}
           </div>
         </section>
@@ -78,18 +83,12 @@ export default async function DashboardPage() {
 
       {sharedNotes.length > 0 && (
         <section>
-          <h3 className="text-sm font-medium text-muted-foreground mb-3 uppercase tracking-wider">Benimle paylaşılanlar</h3>
+          <p className="text-xs font-semibold text-muted-foreground uppercase tracking-widest mb-4">
+            Benimle paylaşılanlar
+          </p>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {sharedNotes.map((note) => (
-              <NoteCard
-                key={note.id}
-                id={note.id}
-                title={note.title}
-                content={note.content}
-                updated_at={note.updated_at}
-                isOwner={false}
-                role={note.role}
-              />
+              <NoteCard key={note.id} {...note} isOwner={false} role={note.role} />
             ))}
           </div>
         </section>

@@ -10,15 +10,11 @@ import { Loader2, ArrowLeft } from "lucide-react"
 import Link from "next/link"
 import { createClient } from "@/lib/supabase/client"
 import { Button } from "@/components/ui/button"
-import { Input } from "@/components/ui/input"
-import { Label } from "@/components/ui/label"
-import { Textarea } from "@/components/ui/textarea"
 
 const noteSchema = z.object({
   title: z.string().min(1, "Başlık gerekli").max(200),
   content: z.string(),
 })
-
 type NoteInput = z.infer<typeof noteSchema>
 
 export default function NewNotePage() {
@@ -27,7 +23,7 @@ export default function NewNotePage() {
 
   const { register, handleSubmit, formState: { errors } } = useForm<NoteInput>({
     resolver: zodResolver(noteSchema),
-    defaultValues: { title: "Başlıksız not", content: "" },
+    defaultValues: { title: "", content: "" },
   })
 
   async function onSubmit(data: NoteInput) {
@@ -36,57 +32,63 @@ export default function NewNotePage() {
     const { data: { user } } = await supabase.auth.getUser()
     if (!user) { router.push("/login"); return }
 
-    const { data: note, error } = await supabase
+    await supabase.from("profiles").upsert(
+      { id: user.id, email: user.email!, full_name: user.user_metadata?.full_name ?? null },
+      { onConflict: "id" }
+    )
+
+    const id = crypto.randomUUID()
+    const { error } = await supabase
       .from("notes")
-      .insert({ owner_id: user.id, title: data.title, content: data.content })
-      .select("id")
-      .single()
+      .insert({ id, owner_id: user.id, title: data.title || "Başlıksız not", content: data.content })
 
     if (error) {
-      toast.error("Not oluşturulamadı.")
+      toast.error(`Hata: ${error.message}`)
       setIsLoading(false)
       return
     }
 
     toast.success("Not oluşturuldu!")
-    router.push(`/notes/${note.id}`)
+    router.push(`/notes/${id}`)
   }
 
   return (
-    <div className="max-w-2xl mx-auto space-y-6">
-      <div className="flex items-center gap-3">
-        <Button variant="ghost" size="icon" asChild>
-          <Link href="/dashboard"><ArrowLeft className="h-4 w-4" /></Link>
+    <div className="max-w-2xl mx-auto">
+      {/* Toolbar */}
+      <div className="flex items-center justify-between gap-2 mb-6">
+        <Button variant="ghost" size="sm" className="gap-2 text-muted-foreground -ml-2" asChild>
+          <Link href="/dashboard">
+            <ArrowLeft className="h-4 w-4" />
+            <span className="hidden sm:inline">Geri</span>
+          </Link>
         </Button>
-        <h2 className="text-xl font-semibold">Yeni Not</h2>
+        <Button
+          className="bg-violet-600 hover:bg-violet-700"
+          size="sm"
+          onClick={handleSubmit(onSubmit)}
+          disabled={isLoading}
+        >
+          {isLoading && <Loader2 className="animate-spin h-4 w-4" />}
+          Kaydet
+        </Button>
       </div>
 
-      <form onSubmit={handleSubmit(onSubmit)} className="space-y-4">
-        <div className="space-y-2">
-          <Label htmlFor="title">Başlık</Label>
-          <Input id="title" type="text" {...register("title")} />
-          {errors.title && <p className="text-sm text-destructive">{errors.title.message}</p>}
-        </div>
-        <div className="space-y-2">
-          <Label htmlFor="content">İçerik</Label>
-          <Textarea
-            id="content"
-            rows={16}
-            placeholder="Notunuzu buraya yazın..."
-            className="resize-none"
-            {...register("content")}
-          />
-        </div>
-        <div className="flex gap-3">
-          <Button type="submit" disabled={isLoading}>
-            {isLoading && <Loader2 className="animate-spin" />}
-            Kaydet
-          </Button>
-          <Button type="button" variant="outline" asChild>
-            <Link href="/dashboard">İptal</Link>
-          </Button>
-        </div>
-      </form>
+      {/* Editor */}
+      <div className="bg-card rounded-xl border shadow-sm overflow-hidden">
+        <input
+          type="text"
+          className="w-full px-6 pt-6 pb-2 text-2xl font-bold bg-transparent border-none outline-none placeholder:text-muted-foreground/40"
+          placeholder="Başlık..."
+          {...register("title")}
+        />
+        {errors.title && <p className="px-6 text-xs text-destructive">{errors.title.message}</p>}
+        <textarea
+          rows={20}
+          className="w-full px-6 py-4 text-sm leading-relaxed bg-transparent border-none outline-none resize-none placeholder:text-muted-foreground/40"
+          placeholder="Yazmaya başla..."
+          {...register("content")}
+        />
+      </div>
     </div>
   )
 }
